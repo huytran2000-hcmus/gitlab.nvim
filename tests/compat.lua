@@ -140,6 +140,21 @@ assert(vim.wait(1000, function()
   return emoji.emoji_map.grinning ~= nil
 end))
 assert(#urls == 2 and urls[2]:find("/emojis/1/", 1, true))
+
+-- GitLab 13 serves version 1 as an object keyed by emoji name.
+vim.system = function(_, _, cb)
+  cb({
+    code = 0,
+    stdout = '{"thumbsup":{"c":"people","e":"👍","d":"thumbs up sign"},"100":{"c":"symbols","e":"💯","d":"hundred points symbol"}}',
+  })
+end
+emoji.init()
+assert(vim.wait(1000, function()
+  return emoji.emoji_map["100"] ~= nil
+end))
+assert(emoji.emoji_map.thumbsup.moji == "👍" and emoji.emoji_map.thumbsup.shortname == ":thumbsup:")
+assert(emoji.emoji_map.grinning == nil, "a successful fetch replaces earlier entries")
+assert(#emoji.emoji_list == 4)
 urls = {}
 state.settings.emojis.version = "1"
 vim.system = function(_, _, cb)

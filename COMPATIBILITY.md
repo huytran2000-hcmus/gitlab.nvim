@@ -13,7 +13,8 @@ GitLab instances:
   MR, allowing ordinary discussions to load. Draft toggles and writes are
   blocked after detection. A private draft is never converted to a live comment.
   Availability is reset when the helper restarts (including MR changes).
-- Fall back from missing emoji assets to version 1, then built-in aliases.
+- Fall back from missing emoji assets to version 1, then built-in aliases. Accept
+  both the list format and GitLab 13's object keyed by emoji name.
 
 No hostnames or credentials are configured by this fork. Keep using the
 upstream authentication settings.

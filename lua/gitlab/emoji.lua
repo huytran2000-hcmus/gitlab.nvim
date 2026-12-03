@@ -14,6 +14,27 @@ local M = {
   emoji_list = { thumbsup, thumbsdown },
 }
 
+---Normalize GitLab emoji data. Newer servers return a list of entries with the
+---name in `n`; GitLab 13 returns an object keyed by name.
+---@param data table
+---@return table[]|nil
+local function normalize_emoji_entries(data)
+  if vim.islist(data) then
+    return data
+  end
+  local entries = {}
+  for name, v in pairs(data) do
+    if type(name) ~= "string" or type(v) ~= "table" then
+      return nil
+    end
+    table.insert(entries, { n = name, e = v.e, d = v.d, c = v.c })
+  end
+  table.sort(entries, function(a, b)
+    return a.n < b.n
+  end)
+  return entries
+end
+
 -- Fetch emojis from Gitlab and make them available in the plugin.
 M.init = function()
   local settings = require("gitlab.state").settings
@@ -24,7 +45,8 @@ M.init = function()
     vim.system({ "curl", "--silent", "--show-error", "--fail", emojis_url }, { text = true }, function(result)
       vim.schedule(function()
         local data_ok, data = pcall(vim.json.decode, result.stdout)
-        if result.code ~= 0 or not data_ok or type(data) ~= "table" or not vim.islist(data) then
+        local entries = result.code == 0 and data_ok and type(data) == "table" and normalize_emoji_entries(data) or nil
+        if entries == nil then
           if tostring(requested_version) ~= "1" then
             fetch_version("1")
           else
@@ -34,7 +56,7 @@ M.init = function()
         end
         M.emoji_map = { ["+1"] = thumbsup, ["-1"] = thumbsdown }
         M.emoji_list = { thumbsup, thumbsdown }
-        for _, v in ipairs(data) do
+        for _, v in ipairs(entries) do
           if type(v) == "table" and type(v.n) == "string" and type(v.e) == "string" then
             local emoji = { name = v.d, shortname = string.format(":%s:", v.n), moji = v.e, category = v.c }
             M.emoji_map[v.n] = emoji

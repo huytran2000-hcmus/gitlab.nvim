@@ -891,6 +891,9 @@ end
 
 ---Toggle between creating comments as drafts and publishing immediately.
 M.toggle_draft_mode = function()
+  if not state.settings.discussion_tree.draft_mode and not draft_notes.can_use_drafts() then
+    return
+  end
   state.settings.discussion_tree.draft_mode = not state.settings.discussion_tree.draft_mode
 end
 

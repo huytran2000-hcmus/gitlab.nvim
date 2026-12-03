@@ -58,6 +58,7 @@ func (a draftNoteService) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 type ListDraftNotesResponse struct {
 	SuccessResponse
 	DraftNotes []*gitlab.DraftNote `json:"draft_notes"`
+	Available  bool                `json:"available"`
 }
 
 /* listDraftNotes lists all draft notes for the currently authenticated user */
@@ -66,12 +67,19 @@ func (a draftNoteService) listDraftNotes(w http.ResponseWriter, r *http.Request)
 	opt := gitlab.ListDraftNotesOptions{}
 	draftNotes, res, err := a.client.ListDraftNotes(a.projectInfo.ProjectId, a.projectInfo.MergeId, &opt)
 
+	// A missing draft-notes endpoint must not prevent ordinary discussions loading.
+	// Treat it as unavailable for this MR, not proof of the server's version.
+	unavailable := res != nil && res.StatusCode == http.StatusNotFound
+	if unavailable {
+		err = nil
+		draftNotes = []*gitlab.DraftNote{}
+	}
 	if err != nil {
 		handleError(w, err, "Could not get draft notes", http.StatusInternalServerError)
 		return
 	}
 
-	if res.StatusCode >= 300 {
+	if !unavailable && res.StatusCode >= 300 {
 		handleError(w, GenericError{r.URL.Path}, "Could not get draft notes", res.StatusCode)
 		return
 	}
@@ -80,6 +88,7 @@ func (a draftNoteService) listDraftNotes(w http.ResponseWriter, r *http.Request)
 	response := ListDraftNotesResponse{
 		SuccessResponse: SuccessResponse{Message: "Draft notes fetched successfully"},
 		DraftNotes:      draftNotes,
+		Available:       !unavailable,
 	}
 
 	err = json.NewEncoder(w).Encode(response)

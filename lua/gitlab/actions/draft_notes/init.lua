@@ -16,6 +16,15 @@ local branch_not_in_sync_comment = " (even if local branch not in sync with remo
 
 local M = {}
 
+---Reject unavailable draft actions without ever converting a draft to a live comment.
+M.can_use_drafts = function()
+  if state.DRAFT_NOTES_AVAILABLE == false then
+    u.notify("Draft notes are unavailable for this merge request on this GitLab server.", vim.log.levels.WARN)
+    return false
+  end
+  return true
+end
+
 ---Re-fetch all draft notes (and non-draft notes) and re-render the relevant views.
 ---@param unlinked boolean
 ---@param all? boolean
@@ -29,6 +38,11 @@ end
 ---Make API call to get the discussion data, store it in the state, and call the callback.
 ---@param on_success fun()
 M.load_draft_notes = function(on_success)
+  if state.DRAFT_NOTES_AVAILABLE == false then
+    state.DRAFT_NOTES = {}
+    on_success()
+    return
+  end
   state.discussion_tree.updating = state.discussion_tree.updating + 1
   state.load_new_state("draft_notes", function()
     state.discussion_tree.last_updated = os.time()
@@ -46,6 +60,9 @@ end
 ---@return fun(text: string)
 M.confirm_edit_draft_note = function(note_id, unlinked)
   return function(text)
+    if not M.can_use_drafts() then
+      return
+    end
     local all_notes = List.new(state.DRAFT_NOTES)
     local the_note = all_notes:find(function(note)
       return note.id == note_id
@@ -62,6 +79,9 @@ end
 ---@param note_id integer
 ---@param unlinked boolean
 M.confirm_delete_draft_note = function(note_id, unlinked)
+  if not M.can_use_drafts() then
+    return
+  end
   client.send_request(string.format("/mr/draft_notes/%d", note_id), "DELETE", nil, function(data)
     u.notify(data.message, vim.log.levels.INFO)
     M.rebuild_view(unlinked)
@@ -71,6 +91,9 @@ end
 ---Trigger a popup prompting the user to publish the current draft comment.
 ---@param tree NuiTree
 M.publish_draft = function(tree)
+  if not M.can_use_drafts() then
+    return
+  end
   local branch_in_sync = git.check_current_branch_up_to_date_on_remote(vim.log.levels.ERROR)
   local sync_comment = branch_in_sync and "" or branch_not_in_sync_comment
   vim.ui.select({ "Confirm", "Cancel" }, {
@@ -84,6 +107,9 @@ end
 
 ---Trigger a popup prompting the user to publish all draft notes.
 M.publish_all_drafts = function()
+  if not M.can_use_drafts() then
+    return
+  end
   local branch_in_sync = git.check_current_branch_up_to_date_on_remote(vim.log.levels.ERROR)
   local sync_comment = branch_in_sync and "" or branch_not_in_sync_comment
   vim.ui.select({ "Confirm", "Cancel" }, {
@@ -97,6 +123,9 @@ end
 
 ---Publish all draft notes and comments and re-render all discussion views.
 M.confirm_publish_all_drafts = function()
+  if not M.can_use_drafts() then
+    return
+  end
   local body = { publish_all = true }
   client.send_request("/mr/draft_notes/publish", "POST", body, function(data)
     u.notify(data.message, vim.log.levels.INFO)
@@ -116,6 +145,9 @@ end
 ---API call to refresh the relevant data for that tree and re-render it.
 ---@param tree NuiTree
 M.confirm_publish_draft = function(tree)
+  if not M.can_use_drafts() then
+    return
+  end
   local current_node = tree:get_node()
   local note_node = common.get_note_node(tree, current_node)
   local root_node = common.get_root_node(tree, current_node)

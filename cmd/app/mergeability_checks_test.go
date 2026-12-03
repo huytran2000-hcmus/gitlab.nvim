@@ -42,6 +42,26 @@ var testMergeabilityData = data{
 }
 
 func TestMergeabilityChecksHandler(t *testing.T) {
+	t.Run("Missing optional GraphQL field is unavailable", func(t *testing.T) {
+		client := fakeGraphQLClient{jsonData: []byte(`{"errors":[{"message":"Field 'mergeabilityChecks' doesn't exist on type 'MergeRequest'"}]}`)}
+		res := httptest.NewRecorder()
+		mergeabilityChecksService{testMergeabilityData, client}.ServeHTTP(res,
+			makeRequest(t, http.MethodGet, "/mr/info/mergeability", nil))
+		var response MergeabilityChecksResponse
+		assert(t, json.Unmarshal(res.Body.Bytes(), &response), nil)
+		assert(t, res.Code, http.StatusOK)
+		assert(t, response.Available, false)
+		if response.MergeabilityChecks == nil {
+			t.Fatal("expected an empty JSON array, not null")
+		}
+	})
+	t.Run("Other GraphQL errors remain errors", func(t *testing.T) {
+		client := fakeGraphQLClient{jsonData: []byte(`{"errors":[{"message":"Access denied"}]}`)}
+		res := httptest.NewRecorder()
+		mergeabilityChecksService{testMergeabilityData, client}.ServeHTTP(res,
+			makeRequest(t, http.MethodGet, "/mr/info/mergeability", nil))
+		assert(t, res.Code, http.StatusInternalServerError)
+	})
 	t.Run("Returns mergeability checks", func(t *testing.T) {
 		request := makeRequest(t, http.MethodGet, "/mr/mergeability_checks", nil)
 		client := fakeGraphQLClient{
@@ -71,6 +91,7 @@ func TestMergeabilityChecksHandler(t *testing.T) {
 		assert(t, err, nil)
 
 		assert(t, data.Message, "Mergeability checks retrieved")
+		assert(t, data.Available, true)
 		assert(t, len(data.MergeabilityChecks), 2)
 		assert(t, data.MergeabilityChecks[0].Identifier, "CI_MUST_PASS")
 		assert(t, data.MergeabilityChecks[0].Status, "SUCCESS")
@@ -104,6 +125,7 @@ func TestMergeabilityChecksHandler(t *testing.T) {
 		assert(t, err, nil)
 
 		assert(t, data.Message, "Mergeability checks retrieved")
+		assert(t, data.Available, true)
 		assert(t, len(data.MergeabilityChecks), 0)
 	})
 

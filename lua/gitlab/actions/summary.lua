@@ -120,6 +120,9 @@ end
 ---Return the mergeability checks statuses and descriptions.
 ---@return string[]
 local make_mergeability_checks = function()
+  if state.MERGEABILITY_AVAILABLE == false or type(state.MERGEABILITY) ~= "table" then
+    return { "Unavailable on this GitLab server" }
+  end
   local lines = {}
   for _, check in ipairs(state.MERGEABILITY) do
     local status = state.settings.mergeability_checks.statuses[check.status]

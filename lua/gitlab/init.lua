@@ -26,6 +26,7 @@ local labels_dep = state.dependencies.labels
 local project_members = state.dependencies.project_members
 local latest_pipeline = state.dependencies.latest_pipeline
 local revisions = state.dependencies.revisions
+local draft_notes_dep = state.dependencies.draft_notes
 local merge_requests_dep = state.dependencies.merge_requests
 local merge_requests_by_username_dep = state.dependencies.merge_requests_by_username
 
@@ -63,11 +64,11 @@ return {
   delete_label = async.sequence({ info, labels_dep }, labels.delete_label),
   add_assignee = async.sequence({ info, project_members }, assignees_and_reviewers.add_assignee),
   delete_assignee = async.sequence({ info, project_members }, assignees_and_reviewers.delete_assignee),
-  create_comment = async.sequence({ info, revisions }, comment.create_comment),
-  create_multiline_comment = async.sequence({ info, revisions }, comment.create_multiline_comment),
-  create_comment_suggestion = async.sequence({ info, revisions }, comment.create_comment_suggestion),
+  create_comment = async.sequence({ info, revisions, draft_notes_dep }, comment.create_comment),
+  create_multiline_comment = async.sequence({ info, revisions, draft_notes_dep }, comment.create_multiline_comment),
+  create_comment_suggestion = async.sequence({ info, revisions, draft_notes_dep }, comment.create_comment_suggestion),
   move_to_discussion_tree_from_diagnostic = async.sequence({}, discussions.move_to_discussion_tree),
-  create_note = async.sequence({ info }, comment.create_note),
+  create_note = async.sequence({ info, draft_notes_dep }, comment.create_note),
   create_mr = async.sequence({}, create_mr.start),
   review = async.sequence({ u.merge(info, { refresh = true }), revisions, user }, function()
     reviewer.open()
@@ -92,9 +93,9 @@ return {
       }, discussions.open)()
     end
   end,
-  toggle_draft_mode = discussions.toggle_draft_mode,
+  toggle_draft_mode = async.sequence({ info, draft_notes_dep }, discussions.toggle_draft_mode),
   toggle_sort_method = discussions.toggle_sort_method,
-  publish_all_drafts = draft_notes.publish_all_drafts,
+  publish_all_drafts = async.sequence({ info, draft_notes_dep }, draft_notes.publish_all_drafts),
   refresh_data = function()
     -- This also rebuilds the regular views
     draft_notes.rebuild_view(false, true)

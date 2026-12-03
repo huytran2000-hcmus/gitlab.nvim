@@ -46,6 +46,9 @@ local confirm_create_comment = function(text, unlinked, discussion_id)
   end
 
   local is_draft = M.draft_popup and u.string_to_bool(u.get_buffer_text(M.draft_popup.bufnr))
+  if is_draft and not draft_notes.can_use_drafts() then
+    return
+  end
 
   -- Creating a normal reply to a discussion
   if discussion_id ~= nil and not is_draft then
@@ -176,7 +179,8 @@ M.create_comment_layout = function(opts)
 
   local current_win = vim.api.nvim_get_current_win()
   M.comment_popup = Popup(popup.create_popup_state({ title = title, user_settings = settings }))
-  M.draft_popup = Popup(popup.create_box_popup_state("Draft", false, settings))
+  local draft_title = state.DRAFT_NOTES_AVAILABLE == false and "Draft (unavailable)" or "Draft"
+  M.draft_popup = Popup(popup.create_box_popup_state(draft_title, false, settings))
 
   local internal_layout = Layout.Box({
     Layout.Box(M.comment_popup, { grow = 1 }),
@@ -202,7 +206,12 @@ M.create_comment_layout = function(opts)
     local text = u.get_buffer_text(M.comment_popup.bufnr)
     confirm_create_comment(text, unlinked, opts.discussion_id)
     vim.api.nvim_set_current_win(current_win)
-  end, miscellaneous.toggle_bool, popup.non_editable_popup_opts)
+  end, function()
+    local is_draft = u.string_to_bool(u.get_buffer_text(M.draft_popup.bufnr))
+    if is_draft or draft_notes.can_use_drafts() then
+      miscellaneous.toggle_bool()
+    end
+  end, popup.non_editable_popup_opts)
 
   ---Keybinding for focus on text section
   popup.set_popup_keymaps(M.comment_popup, function(text)

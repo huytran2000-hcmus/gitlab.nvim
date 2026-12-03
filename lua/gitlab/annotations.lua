@@ -436,6 +436,7 @@
 ---@field endpoint string The Go server endpoint, e.g., "/merge_requests"
 ---@field key? string The key under which the data is stored in the Go server's response, e.g., "merge_requests"
 ---@field state string The name under which the data is stored in the plugin state, e.g., "MERGE_REQUESTS"
+---@field availability_state? string State key for the optional API's availability
 ---@field refresh boolean If true, forces re-fetching the data, if false, only fetches the data if not in state already.
 ---@field method? string The request method to send to the Go server (default: "GET")
 ---@field body? fun(opts?):table Function that returns a table that will be passed as the request body to the Go server.

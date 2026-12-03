@@ -78,7 +78,7 @@ func NewClient() (*Client, error) {
 	}
 
 	retryClient := retryablehttp.NewClient()
-	retryClient.HTTPClient.Transport = tr
+	retryClient.HTTPClient.Transport = legacyDiscussionTransport{base: tr}
 	gitlabOptions = append(gitlabOptions, gitlab.WithHTTPClient(retryClient.HTTPClient))
 	gitlabOptions = append(gitlabOptions, gitlab.WithoutRetries())
 

@@ -23,6 +23,10 @@ local can_rebase = function(opts)
   end
 
   local state = require("gitlab.state")
+  if state.MERGEABILITY_AVAILABLE == false or type(state.MERGEABILITY) ~= "table" then
+    u.notify("Mergeability checks are unavailable; rebase locally or in GitLab.", vim.log.levels.WARN)
+    return false
+  end
 
   local already_rebased = vim.iter(state.MERGEABILITY):find(function(check)
     return check.identifier == "NEED_REBASE" and check.status == "SUCCESS"

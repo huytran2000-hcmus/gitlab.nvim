@@ -19,30 +19,32 @@ M.init = function()
   local settings = require("gitlab.state").settings
   local version = type(settings.emojis.version) == "function" and settings.emojis.version(settings.gitlab_url)
     or settings.emojis.version
-  local emojis_url = settings.gitlab_url .. "/-/emojis/" .. version .. "/emojis.json"
-  local command = { "curl", emojis_url }
-  vim.system(command, { text = true }, function(result)
-    vim.schedule(function()
-      if result.code ~= 0 then
-        require("gitlab.utils").notify(result.stderr, vim.log.levels.ERROR)
-      else
+  local function fetch_version(requested_version)
+    local emojis_url = settings.gitlab_url .. "/-/emojis/" .. requested_version .. "/emojis.json"
+    vim.system({ "curl", "--silent", "--show-error", "--fail", emojis_url }, { text = true }, function(result)
+      vim.schedule(function()
         local data_ok, data = pcall(vim.json.decode, result.stdout)
-        if not data_ok then
-          local message = "Could not get emojis from "
-            .. emojis_url
-            .. (data ~= nil and string.format(". JSON.decode error: %s", data) or "")
-          u.notify(message, vim.log.levels.ERROR)
-          u.notify(result.stdout, vim.log.levels.DEBUG)
+        if result.code ~= 0 or not data_ok or type(data) ~= "table" or not vim.islist(data) then
+          if tostring(requested_version) ~= "1" then
+            fetch_version("1")
+          else
+            u.notify("Could not load GitLab emojis; using built-in aliases.", vim.log.levels.WARN)
+          end
           return
         end
-        for _, v in ipairs(data or {}) do
-          local emoji = { name = v.d, shortname = string.format(":%s:", v.n), moji = v.e, category = v.c }
-          M.emoji_map[v.n] = emoji
-          table.insert(M.emoji_list, emoji)
+        M.emoji_map = { ["+1"] = thumbsup, ["-1"] = thumbsdown }
+        M.emoji_list = { thumbsup, thumbsdown }
+        for _, v in ipairs(data) do
+          if type(v) == "table" and type(v.n) == "string" and type(v.e) == "string" then
+            local emoji = { name = v.d, shortname = string.format(":%s:", v.n), moji = v.e, category = v.c }
+            M.emoji_map[v.n] = emoji
+            table.insert(M.emoji_list, emoji)
+          end
         end
-      end
+      end)
     end)
-  end)
+  end
+  fetch_version(version)
 end
 
 -- Define the popup window options

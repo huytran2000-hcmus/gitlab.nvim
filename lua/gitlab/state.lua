@@ -551,6 +551,7 @@ M.dependencies = {
     endpoint = "/mr/info/mergeability",
     key = "mergeability_checks",
     state = "MERGEABILITY",
+    availability_state = "MERGEABILITY_AVAILABLE",
     refresh = false,
   },
   latest_pipeline = {
@@ -575,6 +576,7 @@ M.dependencies = {
     endpoint = "/mr/draft_notes/",
     key = "draft_notes",
     state = "DRAFT_NOTES",
+    availability_state = "DRAFT_NOTES_AVAILABLE",
     refresh = false,
   },
   project_members = {
@@ -644,8 +646,9 @@ M.load_new_state = function(dep, on_success, on_error)
     dependency.method or "GET",
     dependency.body and dependency.body() or nil,
     function(data)
+      M.store_dependency(dependency, data)
       if dependency.key then
-        M[dependency.state] = u.ensure_table(data[dependency.key])
+        M[dependency.state] = u.ensure_table(M[dependency.state])
       end
       on_success(data) -- To set data manually...
     end,
@@ -653,14 +656,25 @@ M.load_new_state = function(dep, on_success, on_error)
   )
 end
 
+---Store data and optional capability information from either dependency loader.
+---@param dependency GitlabDependency
+---@param data table
+M.store_dependency = function(dependency, data)
+  M[dependency.state] = dependency.key and data[dependency.key] or data
+  if dependency.availability_state then
+    M[dependency.availability_state] = data.available ~= false
+  end
+end
+
 ---Clear out all of the previously fetched data.
 ---Used to reset plugin state when the Go server is restarted.
 M.clear_data = function()
   M.INFO = nil
-  -- FIXME: The following loop should use pairs instead of ipairs to actually clear the
-  -- state.
-  for _, dep in ipairs(M.dependencies) do
+  for _, dep in pairs(M.dependencies) do
     M[dep.state] = nil
+    if dep.availability_state then
+      M[dep.availability_state] = nil
+    end
   end
 end
 

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 
 	gitlab "gitlab.com/gitlab-org/api/client-go"
 )
@@ -16,9 +17,13 @@ type MergeabilityCheck struct {
 type MergeabilityChecksResponse struct {
 	SuccessResponse
 	MergeabilityChecks []*MergeabilityCheck `json:"mergeability_checks"`
+	Available          bool                 `json:"available"`
 }
 
 type mergeabilityChecksGraphQLResponse struct {
+	Errors []struct {
+		Message string `json:"message"`
+	} `json:"errors"`
 	Data struct {
 		Project struct {
 			MergeRequest struct {
@@ -57,6 +62,10 @@ func (a mergeabilityChecksService) ServeHTTP(w http.ResponseWriter, r *http.Requ
 	response := MergeabilityChecksResponse{
 		SuccessResponse:    SuccessResponse{Message: "Mergeability checks retrieved"},
 		MergeabilityChecks: checks,
+		Available:          checks != nil,
+	}
+	if response.MergeabilityChecks == nil {
+		response.MergeabilityChecks = []*MergeabilityCheck{}
 	}
 
 	err = json.NewEncoder(w).Encode(response)
@@ -77,6 +86,21 @@ func (a mergeabilityChecksService) fetchMergeabilityChecks() ([]*MergeabilityChe
 	}, &response)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch mergeability checks: %w", err)
+	}
+
+	// GraphQL schema errors can arrive with HTTP 200. Only the missing optional
+	// field is a compatibility fallback; authentication and other errors remain errors.
+	for _, graphErr := range response.Errors {
+		message := graphErr.Message
+		missingField := strings.Contains(message, "mergeabilityChecks") &&
+			(strings.Contains(message, "doesn't exist on type") ||
+				strings.Contains(message, "Cannot query field"))
+		if !missingField {
+			return nil, fmt.Errorf("failed to fetch mergeability checks: %s", message)
+		}
+	}
+	if len(response.Errors) > 0 {
+		return nil, nil
 	}
 
 	return response.Data.Project.MergeRequest.MergeabilityChecks, nil

@@ -59,7 +59,7 @@ function async:fetch(dependencies, i, args)
   -- the user just wanted to see the summary, add a reviewer, or similar.
   local body = dependency.body and dependency.body(args) or nil
   client.send_request(dependency.endpoint, dependency.method or "GET", body, function(data)
-    state[dependency.state] = dependency.key and data[dependency.key] or data
+    state.store_dependency(dependency, data)
     -- TODO: Consider if this cannot be called outside of the send_request callback to
     -- fetch the dependencies in parallel rather than in sequence and run self.cb in
     -- this callback instead of self:fetch when the last dependency has been fetched.
